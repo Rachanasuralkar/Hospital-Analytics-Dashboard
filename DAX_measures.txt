@@ -1,0 +1,95 @@
+HOSPITAL ANALYTICS DASHBOARD - DAX REFERENCE
+============================================
+Measures live in the "All Measures" table. Calculated columns live in the table named in each heading.
+
+
+1. CALCULATED COLUMNS
+---------------------
+
+-- Table: patient   (used on the Hospital page: Patients by Age Category)
+Age Category =
+SWITCH(
+    TRUE(),
+    patient[age] < 18,  "0 to 17",
+    patient[age] <= 30, "18 to 30",
+    patient[age] <= 45, "31 to 45",
+    patient[age] <= 60, "46 to 60",
+    "60+"
+)
+
+-- Table: Appoinment   (used in appointment lists and the Overview appointment schedule)
+date-time =
+FORMAT ( Appoinment[appointment_date], "dd-mmmm-" )
+    & FORMAT ( Appoinment[appointment_time], "HH:MM Am/Pm" )
+
+
+2. MEASURES (Table: All Measures)
+---------------------------------
+
+-- Commission (Doctor page and Finance page)
+-- ASSUMPTION: 10% commission rate from the instructor's reference screenshots. Change it here if your brief differs.
+Commission Rate = 0.10
+
+Doctor Commission = [Total Amount] * [Commission Rate]
+
+-- Commission Calculator (Doctor page). Uses the two what-if slider tables.
+Calc Patient Paid = SELECTEDVALUE ( 'Patient paid'[Patient paid], 0 )
+
+-- If the Commisson slider runs 0-1 instead of 0-100, remove the "/ 100"
+Calc Commission % = SELECTEDVALUE ( Commisson[Commisson], 0 ) / 100
+
+Estimated Commission = [Calc Patient Paid] * [Calc Commission %]
+
+-- Finance page
+Avg Spend per Patient =
+DIVIDE ( [Total Amount], DISTINCTCOUNT ( patient[patient_id] ) )
+
+Purchase Cost =
+SUMX (
+    medicine_patient,
+    medicine_patient[qty] * RELATED ( 'Medical Stock'[cost_price] )
+)
+
+Selling Value =
+SUMX (
+    medicine_patient,
+    medicine_patient[qty] * RELATED ( 'Medical Stock'[unit_price] )
+)
+
+Medicine Profit = [Selling Value] - [Purchase Cost]
+
+-- Suggested formats:
+--   Calc Commission %  -> Percentage
+--   All other money measures -> Whole number with thousands separator
+
+
+3. EXISTING MEASURES (created earlier in the project)
+-----------------------------------------------------
+The formulas for these are stored inside the .pbix file, so they are listed here by name only:
+
+Total Amount            - total paid across all charges (Overview, Patient, Doctor, Finance)
+Doctor fees             - doctor fee total (Doctor, Finance)
+Admitted count          - patients currently admitted (Overview)
+discharged count        - patients discharged (Overview)
+Discharged %            - share of patients discharged (Overview)
+Bed Available           - available beds (Overview, Hospital)
+Bed Occupied            - occupied beds (Overview, Hospital)
+stock left              - medicine stock remaining (Overview)
+Stock sold              - medicine stock sold (Overview)
+Recent Feedback Patient - patient who gave the latest feedback (Overview)
+Recent Feedback Stars   - star rating of the latest feedback (Overview)
+Recent Feedback feedback- text of the latest feedback (Overview)
+
+To list their formulas: Power BI Desktop > DAX query view > run
+    EVALUATE INFO.VIEW.MEASURES()
+and paste the result here.
+
+
+4. DATA MODEL NOTES
+-------------------
+Relationships the report relies on (check in Model view):
+  Rooms[room_id]          -> Beds[room_id]                  (Hospital page: Beds Status)
+  Doctor[doctor_id]       -> Appoinment[doctor_id]          (Doctor page filters)
+  Doctor[doctor_id]       -> Satisfaction Score[doctor_id]  (Doctor page rating and reviews)
+  patient[patient_id]     -> Appoinment[patient_id]         (Patient page diagnosis)
+  date table[Date]        -> medicine_patient[Date]         (Overview and Finance trend charts)
